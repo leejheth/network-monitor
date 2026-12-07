@@ -24,6 +24,7 @@ python-downloads = "never"
 [tool.home-network-monitor.system-dependencies]
 pi-runtime = ["arp-scan", "iproute2", "python3", "tzdata"]
 pi-service-install = ["bash", "coreutils", "passwd", "sudo", "systemd"]
+pi-legacy-python-build = ["python3-distutils"] # Bullseye/Bookworm system Python
 uv-bootstrap = ["ca-certificates", "curl"]
 git-archive-transfer = ["git", "openssh-client", "openssh-server", "tar"]
 tailscale-access = ["tailscale"]

@@ -66,6 +66,8 @@ sudo apt install arp-scan iproute2 python3 tzdata curl ca-certificates
 
 The system dependency list is tracked in `pyproject.toml` under `[tool.home-network-monitor.system-dependencies]`. Install those packages through APT for the workflows you use. Raspberry Pi OS already provides the base tools for installing the systemd services. Python's standard library provides `sqlite3` and `zoneinfo`, and the `tzdata` system package supplies the time zone database.
 
+If uv reports missing `distutils` on Raspberry Pi OS Bullseye or Bookworm, run `sudo apt install python3-distutils` and check `/usr/bin/python3 -c 'import distutils'` before retrying. If you use a separately installed Python 3.9–3.11, its `distutils` must match that interpreter's version. Python 3.12 and newer do not need this package.
+
 Raspberry Pi 1B+ uses ARMv6 and connects to Wi-Fi through a USB adapter. These instructions use `wlan0`. If `ip -br addr` shows a different interface on the LAN you want to monitor, use that name in the scan commands and set `MONITOR_INTERFACE` to match. Pi OS 32-bit ARMv6-compatible userspace is needed. Debian/Raspbian Bullseye normally has Python 3.9; a maintained OS/Python version is preferable for security. Do not expose Bullseye or this server directly to the internet.
 
 ```bash

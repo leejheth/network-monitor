@@ -9,6 +9,7 @@ uv_bin="$(realpath "$1")"
 [[ -x "$uv_bin" ]] || { echo "uv not executable: $uv_bin" >&2; exit 2; }
 for cmd in python3 arp-scan ip systemctl; do command -v "$cmd" >/dev/null || { echo "Missing $cmd" >&2; exit 2; }; done
 /usr/bin/python3 -c 'import sys, sqlite3, zoneinfo; assert sys.version_info >= (3,9); zoneinfo.ZoneInfo("Europe/Zurich")'
+"$uv_bin" python find --offline --system --no-python-downloads /usr/bin/python3 >/dev/null
 repo="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 app=/opt/home-network-monitor
 config=/etc/home-network-monitor
