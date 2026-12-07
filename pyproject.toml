@@ -1,0 +1,29 @@
+[project]
+name = "home-network-monitor"
+version = "0.1.0"
+description = "Private home LAN device presence dashboard"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = []
+
+[project.scripts]
+home-network-monitor = "network_monitor.__main__:cli"
+
+[build-system]
+requires = ["uv_build>=0.13,<0.14"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "network_monitor"
+
+[tool.uv]
+required-version = ">=0.13"
+python-downloads = "never"
+
+# APT package names for Raspberry Pi OS and Debian-based development hosts.
+[tool.home-network-monitor.system-dependencies]
+pi-runtime = ["arp-scan", "iproute2", "python3", "tzdata"]
+pi-service-install = ["bash", "coreutils", "passwd", "sudo", "systemd"]
+uv-bootstrap = ["ca-certificates", "curl"]
+git-archive-transfer = ["git", "openssh-client", "openssh-server", "tar"]
+tailscale-access = ["tailscale"]

@@ -1,0 +1,27 @@
+[Unit]
+Description=Home Network Monitor private HTTP dashboard
+After=network.target home-monitor-scanner.service
+Wants=home-monitor-scanner.service
+
+[Service]
+Type=simple
+User=home-monitor
+Group=home-monitor
+WorkingDirectory=/opt/home-network-monitor
+EnvironmentFile=/etc/home-network-monitor/monitor.env
+ExecStart=/opt/home-network-monitor/.venv/bin/python -I -B -u -m network_monitor serve
+Restart=on-failure
+RestartSec=5
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET
+
+[Install]
+WantedBy=multi-user.target

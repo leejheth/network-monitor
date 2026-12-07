@@ -1,0 +1,29 @@
+[Unit]
+Description=Home Network Monitor ARP scanner
+Wants=network-online.target
+After=network-online.target time-sync.target
+
+[Service]
+Type=simple
+User=root
+Group=home-monitor
+WorkingDirectory=/opt/home-network-monitor
+EnvironmentFile=/etc/home-network-monitor/monitor.env
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=/opt/home-network-monitor/.venv/bin/python -I -B -u -m network_monitor scan
+Restart=on-failure
+RestartSec=5
+UMask=0027
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_NET_RAW
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK AF_PACKET
+ReadWritePaths=/var/lib/home-network-monitor
+
+[Install]
+WantedBy=multi-user.target

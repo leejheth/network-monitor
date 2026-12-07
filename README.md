@@ -1,0 +1,196 @@
+# Home Network Monitor
+
+A private, responsive IPv4 LAN presence dashboard for Raspberry Pi 1B+ and Python 3.9 or newer. No Docker, Node.js, external CDN, subscription, or third-party Python runtime dependencies. Astral uv builds the package and manages the local virtual environment and lockfile. SQLite is included in Python.
+
+## What it does
+
+- Starts an `arp-scan` on the selected local interface every 30 seconds (no overlapping scans, 25-second command timeout).
+- Shows currently detected devices and all devices detected in the rolling 48-hour window, with MAC, latest IP, vendor and optional owner-defined name.
+- Draws a shared absolute date/time axis, in `Europe/Zurich` by default. No duration labels. Expand a device to see first and last detection timestamps.
+- One or two missed successful scans: unconfirmed. Three misses: offline, with the session ending at the last confirmed detection. A device that replies again starts a new session if the old one was closed.
+- Failed, empty or missing scans are treated as unknown, not as evidence that devices disconnected. Amber denotes gaps in observation. Green denotes inferred presence between detections (not a guarantee of continuous association).
+- Stores UTC Unix timestamps, sessions and scan health in SQLite. Deletes records older than 48 hours and clips long sessions at the cutoff during every scan, including failures, and at startup. API results are always filtered to the window. When the scanner is stopped no physical pruning runs until it restarts. SQLite secure deletion is enabled for database records, but this is not forensic erasure on flash media or in backups. Manually configured aliases are separate configuration, not historical data.
+- Read-only, loopback-only HTTP dashboard, intended to be accessed through Tailscale Serve. No external JS or CSS. Two independent systemd services restart after a crash/reboot.
+
+**Limitations:** ARP detects responding IPv4 hosts on one layer-2 LAN, not the router's Wi-Fi association list. Ethernet devices also appear. Sleeping phones, client isolation, guest VLANs, IPv6-only hosts and rotating MAC addresses may distort the result. A short connection between scans can be missed. The scanner requires exactly one IPv4 address on its interface; default subnet limit 1024 addresses. Only scan a network you administer or have permission to monitor. Inform people whose device presence is tracked and only share with authorized users.
+
+## 1. Develop on WSL
+
+Extract the archive in the Linux filesystem (e.g. `~/projects`), not `/mnt/c` if possible. Commands below assume a Bash shell.
+
+```bash
+cd home-network-monitor
+# Install a uv version with a compatible bundled backend if needed:
+curl -LsSf https://astral.sh/uv/0.13.13/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+uv --version
+python3 --version   # 3.9 or newer
+uv sync --locked --offline --python "$(command -v python3)" --no-python-downloads
+uv run --locked --offline home-network-monitor demo
+```
+
+Open **http://localhost:8080** in the Windows browser (WSL normally forwards localhost). If 8080 is occupied, use `uv run --locked --offline home-network-monitor demo --port 8081`. Demo mode generates synthetic data covering the previous 48 hours, holds its timestamps fixed, and uses a temporary database. Stop with Ctrl+C.
+
+`uv build --offline --no-sources` creates a source distribution and a wheel in `dist/`. Both include the dashboard HTML, CSS, and JavaScript. Use uv 0.13.x for offline builds and installs from a fresh checkout. It includes the compatible `uv_build` backend.
+
+Do not create automated tests or add a test suite to this repository. Verify changes manually with the demo and, for scanning or deployment changes, the Pi checks below.
+
+WSL2 normally runs behind a virtual network, so real ARP scanning there would observe the WSL virtual LAN rather than your physical home network. Use demo mode for UI development. The frontend refreshes every 30 seconds while visible and supports manual refresh.
+
+### Git
+
+The archive intentionally contains no `.git` history, no real MAC addresses, private database or virtual environment. Initialize your repository:
+
+```bash
+git init -b main
+git add .
+git status
+git commit -m "Initial home network monitor"
+```
+
+If Git asks for identity, configure your own `user.name` and `user.email`. Add your own remote only if desired. Keep `names.local.json`, `data/`, `.venv/` and any production data out of Git. `names.example.json` contains fictional locally administered MACs.
+
+## 2. Check the Pi before deployment
+
+On the Pi, run:
+
+```bash
+uname -m
+cat /etc/os-release
+python3 --version
+ip -br addr
+free -m
+sudo apt update
+sudo apt install arp-scan iproute2 python3 tzdata curl ca-certificates
+```
+
+The system dependency list is tracked in `pyproject.toml` under `[tool.home-network-monitor.system-dependencies]`. Install those packages through APT for the workflows you use. Raspberry Pi OS already provides the base tools for installing the systemd services. Python's standard library provides `sqlite3` and `zoneinfo`, and the `tzdata` system package supplies the time zone database.
+
+Raspberry Pi 1B+ uses ARMv6 and has no built-in Wi-Fi. Prefer Ethernet (`eth0`); use a USB Wi-Fi adapter and its interface name if needed. Pi OS 32-bit ARMv6-compatible userspace is needed. Debian/Raspbian Bullseye normally has Python 3.9; a maintained OS/Python version is preferable for security. Do not expose Bullseye or this server directly to the internet.
+
+```bash
+curl -LsSf https://astral.sh/uv/0.13.13/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH"
+uv --version
+# Select your actual physical LAN interface:
+sudo arp-scan --interface=eth0 --localnet --plain --ignoredups --retry=2
+```
+
+uv ships an ARMv6 binary (`arm-unknown-linux-musleabihf`), but ARMv6 support is lower-tier. Use the existing OS Python, not a uv-downloaded Python on ARMv6. If this scan fails, resolve the interface, permissions, adapter/link or router isolation first. A working Tailscale installation is not needed for the local scan.
+
+## 3. Transfer and install
+
+From WSL, after committing the project, create a clean release archive:
+
+```bash
+git archive --format=tar.gz --prefix=home-network-monitor/ -o /tmp/home-network-monitor.tar.gz HEAD
+scp /tmp/home-network-monitor.tar.gz YOUR_PI_USER@YOUR_PI_LAN_IP:~/
+```
+
+Replace the two placeholders. On the Pi:
+
+```bash
+cd ~
+tar -xzf home-network-monitor.tar.gz
+cd home-network-monitor
+uv sync --locked --offline --python /usr/bin/python3 --no-python-downloads
+sudo .venv/bin/python -m network_monitor scan-once --interface eth0
+sudo bash deployment/install.sh "$(command -v uv)"
+```
+
+The installer uses the checkout and lockfile to build and install the package offline into `/opt/home-network-monitor/.venv`. The systemd services run from that environment, so the checkout can be moved after installation. The installer creates the service account `home-monitor`, preserves settings and the database on upgrades, and enables both services. Run it with sudo from your trusted checkout and with a trusted uv executable. Change the interface if necessary:
+
+```bash
+sudoedit /etc/home-network-monitor/monitor.env
+sudo systemctl restart home-monitor-scanner home-monitor-web
+sudo systemctl status home-monitor-scanner home-monitor-web --no-pager
+sudo journalctl -u home-monitor-scanner -n 30 --no-pager
+curl --fail http://127.0.0.1:8080/healthz
+curl --fail http://127.0.0.1:8080/api/dashboard
+```
+
+A healthy API with real scan data should report `"scanner": "running"`. Wait for at least one completed scan. `/healthz` tests HTTP liveness only; API scanner status checks the actual scan. The web process has no raw-socket capability and runs as an unprivileged account; it reads SQLite in read-only mode. The scanner uses root UID with a capability bounding set of `CAP_NET_RAW`, a read-only system filesystem except its data directory, and no new privileges. Root UID is intentional for older Bullseye `arp-scan` versions which document a root requirement. The database is group-readable by the unprivileged web process, not world-readable. Neither service opens a public port. The two service units are provided but have not been executed on actual Pi hardware.
+
+## 4. Tailscale HTTPS access
+
+After installing Tailscale on the Pi (resolve any APT download timeout first):
+
+```bash
+sudo systemctl enable --now tailscaled
+sudo tailscale up
+tailscale status
+sudo tailscale serve --bg 8080
+tailscale serve status
+```
+
+The last command prints the real private HTTPS URL. Enable MagicDNS/HTTPS when prompted. Install Tailscale on your own phone, log in, turn on its VPN and open the URL. This works on home Wi-Fi and remotely over cellular or other Wi-Fi. It is deliberately **not** accessible directly at `http://PI_LAN_IP:8080`; the server is bound only to 127.0.0.1. For a direct LAN-only browser session without Tailscale, use an SSH tunnel (`ssh -L 8080:127.0.0.1:8080 YOUR_PI_USER@YOUR_PI_LAN_IP`), then open localhost on your PC.
+
+For your friend: share only the Pi node using Tailscale's device sharing, have them accept with their own Tailscale account, and limit access in your tailnet policy to TCP 443 on the Pi. Check existing broad grants/ACLs: rules are additive. Test that the friend can open the dashboard but cannot reach SSH (22) or other services. Do not enable Funnel, public port forwarding or subnet routing for this app. Avoid sharing the node until your access policy is verified. Serve/HTTPS and sharing behavior must be verified on your actual Tailscale installation and plan. The software needs no paid hosting.
+
+The Python standard-library HTTP server is deliberately a small, bounded, read-only localhost origin, not a production internet-facing server. Tailscale Serve terminates HTTPS and enforces tailnet access. There is no separate application login or role management; all authorized viewers see the same read-only data. The earlier Flask/Waitress proposal was not used: no Python dependencies means easier ARMv6 installation and reproducible offline testing. For a public or large deployment, use a hardened production server and application-level authentication instead.
+
+## 5. Custom device names
+
+Once real devices are detected, find their MAC addresses in the dashboard. On the Pi:
+
+```bash
+sudoedit /etc/home-network-monitor/names.json
+```
+
+Example JSON (replace these fictional MACs):
+
+```json
+{
+  "02:00:00:00:00:01": "Home Router",
+  "02:00:00:00:00:68": "My iPhone"
+}
+```
+
+Names are read on dashboard refresh; no restart required. For development, use `names.local.json` at the repository root. Names are owner-managed on the filesystem; no browser editing endpoint is provided. The scanner does not attempt reverse DNS or hostname discovery.
+
+## 6. Configuration and operations
+
+| Setting (environment variable) | Default | Purpose |
+| --- | --- | --- |
+| `MONITOR_INTERFACE` | `eth0` | physical LAN interface |
+| `MONITOR_DB` | `data/network.db` | runtime SQLite path (systemd uses `/var/lib/home-network-monitor/network.db`) |
+| `MONITOR_NAMES` | `names.local.json` | alias file |
+| `MONITOR_TIMEZONE` | `Europe/Zurich` | display timezone |
+| `MONITOR_PORT` | `8080` | localhost web port |
+| `MONITOR_MISSES` | `3` | successful misses before offline |
+| `MONITOR_MAX_ADDRESSES` | `1024` | subnet limit (4–4096; larger may time out) |
+
+Scan interval and history retention are fixed at 30 seconds / 48 hours in `src/network_monitor/config.py`. The default `/24` LAN is comfortably within the limit. A slow scan may take up to 25 seconds; actual observation timestamps are scan start times, not individual packet arrival times. Pi time must be synchronized (check `timedatectl`); a backwards clock jump pauses recording until timestamps become monotonic again. UTC storage avoids DST jumps; the browser formats local dates. Historical IP shown is the latest IP, not an IP per session. The database uses transactions, no external server, and a bounded history; SD card wear remains a consideration for continuous use.
+
+To update, commit changes in WSL, transfer a fresh `git archive`, extract on Pi and rerun installer. This keeps `/etc` and `/var/lib` data. To stop:
+
+```bash
+sudo systemctl disable --now home-monitor-web home-monitor-scanner
+sudo tailscale serve --bg 8080 off
+```
+
+No database is deleted by stopping the services. To remove all history deliberately, stop services and remove the state database yourself; restarting scanner creates a new one.
+
+## 7. Source tree
+
+```text
+home-network-monitor/
+├── pyproject.toml              uv build configuration and CLI entry point
+├── uv.lock                     generated lockfile
+├── src/network_monitor/
+│   ├── __init__.py
+│   ├── __main__.py              CLI: demo, scan, scan-once, serve, init-db
+│   ├── config.py               environment and constants
+│   ├── scanner.py              arp-scan subprocess + parser + scheduling
+│   ├── db.py                   SQLite, retention, presence and unknown gaps
+│   ├── demo.py                 synthetic, temporary database
+│   ├── web.py                  bounded read-only HTTP origin + JSON API
+│   ├── templates/index.html
+│   └── static/{style.css,app.js}
+├── deployment/                 systemd services, environment, installer
+├── names.example.json
+├── .gitignore
+└── README.md
+```
+
+References: [uv platform support](https://docs.astral.sh/uv/reference/platforms/), [Debian Bullseye arp-scan manual](https://manpages.debian.org/bullseye/arp-scan/arp-scan.1.en.html), [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve), [Tailscale sharing](https://tailscale.com/docs/features/sharing).
