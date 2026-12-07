@@ -9,7 +9,7 @@ from zoneinfo import ZoneInfo
 class Config:
     db: Path = Path("data/network.db")
     names: Path = Path("names.local.json")
-    interface: str = "eth0"
+    interface: str = "wlan0"
     interval: int = 30
     timeout: int = 25
     grace: int = 15
@@ -24,7 +24,7 @@ class Config:
         cfg = cls(
             db=Path(os.getenv("MONITOR_DB", "data/network.db")),
             names=Path(os.getenv("MONITOR_NAMES", "names.local.json")),
-            interface=os.getenv("MONITOR_INTERFACE", "eth0"),
+            interface=os.getenv("MONITOR_INTERFACE", cls.interface),
             timezone=os.getenv("MONITOR_TIMEZONE", "Europe/Zurich"),
             port=int(os.getenv("MONITOR_PORT", "8080")),
             misses=int(os.getenv("MONITOR_MISSES", "3")),

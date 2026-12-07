@@ -66,14 +66,14 @@ sudo apt install arp-scan iproute2 python3 tzdata curl ca-certificates
 
 The system dependency list is tracked in `pyproject.toml` under `[tool.home-network-monitor.system-dependencies]`. Install those packages through APT for the workflows you use. Raspberry Pi OS already provides the base tools for installing the systemd services. Python's standard library provides `sqlite3` and `zoneinfo`, and the `tzdata` system package supplies the time zone database.
 
-Raspberry Pi 1B+ uses ARMv6 and has no built-in Wi-Fi. Prefer Ethernet (`eth0`); use a USB Wi-Fi adapter and its interface name if needed. Pi OS 32-bit ARMv6-compatible userspace is needed. Debian/Raspbian Bullseye normally has Python 3.9; a maintained OS/Python version is preferable for security. Do not expose Bullseye or this server directly to the internet.
+Raspberry Pi 1B+ uses ARMv6 and connects to Wi-Fi through a USB adapter. These instructions use `wlan0`. If `ip -br addr` shows a different interface on the LAN you want to monitor, use that name in the scan commands and set `MONITOR_INTERFACE` to match. Pi OS 32-bit ARMv6-compatible userspace is needed. Debian/Raspbian Bullseye normally has Python 3.9; a maintained OS/Python version is preferable for security. Do not expose Bullseye or this server directly to the internet.
 
 ```bash
 curl -LsSf https://astral.sh/uv/0.13.13/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
 uv --version
 # Select your actual physical LAN interface:
-sudo arp-scan --interface=eth0 --localnet --plain --ignoredups --retry=2
+sudo arp-scan --interface=wlan0 --localnet --plain --ignoredups --retry=2
 ```
 
 uv ships an ARMv6 binary (`arm-unknown-linux-musleabihf`), but ARMv6 support is lower-tier. Use the existing OS Python, not a uv-downloaded Python on ARMv6. If this scan fails, resolve the interface, permissions, adapter/link or router isolation first. A working Tailscale installation is not needed for the local scan.
@@ -94,7 +94,7 @@ cd ~
 tar -xzf home-network-monitor.tar.gz
 cd home-network-monitor
 uv sync --locked --offline --python /usr/bin/python3 --no-python-downloads
-sudo .venv/bin/python -m network_monitor scan-once --interface eth0
+sudo .venv/bin/python -m network_monitor scan-once --interface wlan0
 sudo bash deployment/install.sh "$(command -v uv)"
 ```
 
@@ -152,7 +152,7 @@ Names are read on dashboard refresh; no restart required. For development, use `
 
 | Setting (environment variable) | Default | Purpose |
 | --- | --- | --- |
-| `MONITOR_INTERFACE` | `eth0` | physical LAN interface |
+| `MONITOR_INTERFACE` | `wlan0` | physical LAN interface |
 | `MONITOR_DB` | `data/network.db` | runtime SQLite path (systemd uses `/var/lib/home-network-monitor/network.db`) |
 | `MONITOR_NAMES` | `names.local.json` | alias file |
 | `MONITOR_TIMEZONE` | `Europe/Zurich` | display timezone |
