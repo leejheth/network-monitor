@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Sign in · Home Network Monitor</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main class="shell login-shell">
+  <section class="login-panel" aria-labelledby="login-title">
+    <h1 id="login-title">Home Network Monitor</h1>
+    <form class="login-form" action="/login" method="post">
+      <label for="password">Dashboard password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" maxlength="1024" required>
+      <!-- login-error -->
+      <button class="auth-button" type="submit">Sign in</button>
+    </form>
+  </section>
+</main>
+</body>
+</html>

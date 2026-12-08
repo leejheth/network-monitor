@@ -9,3 +9,4 @@ data/
 *.db*
 .env
 names.local.json
+password.hash
