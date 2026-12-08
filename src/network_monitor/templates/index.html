@@ -17,18 +17,20 @@
       <!-- logout -->
     </div>
   </header>
-  <section class="stats" aria-label="Device counts">
-    <div class="stat"><span>Online</span><strong id="online-count" class="green">—</strong></div>
-    <div class="stat"><span>Offline</span><strong id="offline-count">—</strong></div>
-    <div class="stat"><span>Total devices</span><strong id="total-count">—</strong></div>
-  </section>
   <div class="scanbar"><span id="scanner" role="status" class="status unknown">Waiting for scanner</span><span id="last-scan">Last scan: —</span><button id="refresh" type="button" title="Refresh dashboard" aria-label="Refresh dashboard">↻</button></div>
   <p id="error" class="alert" role="alert" hidden></p>
-  <section class="section"><div class="section-heading"><h2>Currently online</h2><span id="current-caption" class="muted"></span></div><div id="online-list" class="device-grid"><p class="muted">Loading device data…</p></div></section>
+  <section class="section">
+    <div class="section-heading"><h2>Currently online</h2><span id="current-caption" class="muted"></span></div>
+    <div id="online-list" class="device-grid"><p class="muted">Loading device data…</p></div>
+    <details id="hidden-devices" class="hidden-devices" hidden>
+      <summary id="hidden-toggle"><span>Hidden devices</span><span id="hidden-count" class="muted"></span><span class="chevron" aria-hidden="true">›</span></summary>
+      <div id="hidden-list" class="device-grid"></div>
+    </details>
+  </section>
   <section class="section history-section"><div class="section-heading"><div><h2>Connection history</h2><p class="muted" id="range">Loading history…</p></div></div>
     <div class="legend"><span><i class="key detected"></i>Detected</span><span><i class="key absent"></i>Not detected</span><span><i class="key missing"></i>No scan data</span></div>
     <div class="history-panel"><div id="axis" class="axis" aria-hidden="true"></div><div id="history"></div></div>
-    <p class="hint">Select a device to view its session timestamps. Presence is inferred from ARP replies, not the router’s Wi-Fi association records.</p>
+    <p class="hint">Select a device to see when it was last online. Presence is inferred from ARP replies.</p>
   </section>
   <footer>Raspberry Pi <span>·</span> SQLite <span>·</span> <span id="timezone">Europe/Zurich</span></footer>
 </main>
