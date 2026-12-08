@@ -115,9 +115,6 @@ function draw() {
 
   $('demo').hidden = !data.demo;
   $('timezone').textContent = data.timezone;
-  $('online-count').textContent = online.length;
-  $('offline-count').textContent = data.devices.filter(d => d.state === 'offline').length;
-  $('total-count').textContent = data.devices.length;
   $('scanner').className = 'status ' + data.scanner;
   $('scanner').textContent = scannerLabels[data.scanner] || 'Unknown';
   $('last-scan').textContent = 'Last scan: ' + stamp(data.last_scan, true);
