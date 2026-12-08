@@ -4,6 +4,7 @@ import tempfile
 import time
 from dataclasses import replace
 from pathlib import Path
+from .auth import DEFAULT_PASSWORD_FILE, set_password
 from .config import Config
 from .db import Store
 from .scanner import run_loop, scan
@@ -13,10 +14,24 @@ from .web import make_server
 
 def main():
     p = argparse.ArgumentParser(description='Home Network Monitor')
-    p.add_argument('command', choices=['serve','scan','scan-once','demo','init-db'])
+    p.add_argument('command', choices=['serve', 'scan', 'scan-once', 'demo', 'init-db', 'set-password'])
     p.add_argument('--port', type=int)
     p.add_argument('--interface')
+    p.add_argument('--password-file', type=Path, help='verifier file for serve, demo or set-password')
+    p.add_argument('--group', help='grant this group read access when setting the password')
     args = p.parse_args()
+    if args.command == 'set-password':
+        path = args.password_file or DEFAULT_PASSWORD_FILE
+        try:
+            set_password(path, args.group)
+        except KeyboardInterrupt:
+            p.exit(130, '\nPassword setup cancelled.\n')
+        except (OSError, ValueError, LookupError) as exc:
+            p.exit(1, f'{exc}\n')
+        print(f'Password saved to {path}')
+        return
+    if args.group is not None:
+        p.error('--group requires set-password')
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
     cfg = Config.from_env()
     if args.port is not None:
@@ -31,7 +46,11 @@ def main():
         run_loop(cfg)
     else:
         def serve(c, demo=False, clock=None):
-            with make_server(c,demo,clock) as server:
+            try:
+                server = make_server(c, demo, clock, args.password_file)
+            except (OSError, ValueError) as exc:
+                p.exit(1, f'{exc}\n')
+            with server:
                 logging.info('Dashboard at http://127.0.0.1:%s%s',c.port,' (demo)' if demo else '')
                 server.serve_forever()
         if args.command == 'demo':

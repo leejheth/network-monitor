@@ -18,5 +18,31 @@ function timeline(d){const s=svgNode('svg',{class:'timeline',viewBox:'0 0 1000 1
 function details(d){const el=node('div','details');const meta=node('div','meta');meta.append(node('span','',d.ip),node('span','',d.mac),node('span','',d.vendor),node('span','','Last detected: '+stamp(d.last_seen,true)));el.append(meta);const t=node('table','sessions');const h=node('thead');const tr=node('tr');tr.append(node('th','','First detected'),node('th','','Last detected / status'));h.append(tr);t.append(h);const b=node('tbody');for(const sess of d.sessions){const r=node('tr');r.append(node('td','',stamp(sess.start,true)+(sess.clipped?' or earlier':'')),node('td','',stamp(sess.end,true)+(sess.ongoing?' · '+(d.state==='online'?'Online':'Unconfirmed'):'')));b.append(r);}t.append(b);el.append(t);return el;}
 function draw(){const open=new Set([...document.querySelectorAll('.history-item[open]')].map(n=>n.dataset.mac));$('demo').hidden=!data.demo;$('timezone').textContent=data.timezone;const online=data.devices.filter(d=>d.state==='online');const pending=data.devices.filter(d=>d.state==='unconfirmed');$('online-count').textContent=online.length;$('offline-count').textContent=data.devices.filter(d=>d.state==='offline').length;$('total-count').textContent=data.devices.length;$('scanner').className='status '+data.scanner;$('scanner').textContent=scannerLabels[data.scanner]||'Unknown';$('last-scan').textContent='Last scan: '+stamp(data.last_scan,true);$('current-caption').textContent=`${online.length} detected`+(pending.length?` · ${pending.length} unconfirmed`:'');$('online-list').replaceChildren();for(const d of [...online,...pending])$('online-list').append(card(d));if(!online.length&&!pending.length)$('online-list').append(node('p','empty',data.scanner==='running'?'No devices currently detected.':'Current device status unavailable.'));
 $('range').textContent=stamp(data.start)+' – '+stamp(data.end);drawAxis();$('history').replaceChildren();for(const d of data.devices){const item=node('details','history-item');item.dataset.mac=d.mac;item.open=open.has(d.mac);const summary=node('summary');const label=node('div','history-label');label.append(icon(d),node('span','device-name',d.name),status(d.state),node('span','chevron','›'));summary.append(label,timeline(d));item.append(summary,details(d));$('history').append(item);}if(!data.devices.length)$('history').append(node('p','empty','No device history in this window yet.'));}
-async function refresh(){if(loading)return;loading=true;$('refresh').disabled=true;const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),12000);try{const res=await fetch('/api/dashboard',{cache:'no-store',signal:controller.signal});if(!res.ok)throw new Error(`HTTP ${res.status}`);data=await res.json();draw();$('error').hidden=true;}catch(e){$('error').textContent='Could not refresh dashboard. '+(data?'Previously loaded data is stale.':'Check the service and reload.');$('error').hidden=false;$('scanner').className='status stale';$('scanner').textContent='Dashboard unavailable';}finally{clearTimeout(timer);loading=false;$('refresh').disabled=false;}}
+async function refresh() {
+  if (loading) return;
+  loading = true;
+  $('refresh').disabled = true;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch('/api/dashboard', {cache: 'no-store', signal: controller.signal});
+    if (response.status === 401) {
+      window.location.replace('/login');
+      return;
+    }
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    data = await response.json();
+    draw();
+    $('error').hidden = true;
+  } catch {
+    $('error').textContent = 'Could not refresh dashboard. ' + (data ? 'Previously loaded data is stale.' : 'Check the service and reload.');
+    $('error').hidden = false;
+    $('scanner').className = 'status stale';
+    $('scanner').textContent = 'Dashboard unavailable';
+  } finally {
+    clearTimeout(timer);
+    loading = false;
+    $('refresh').disabled = false;
+  }
+}
 $('refresh').addEventListener('click',refresh);let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(()=>{if(data)draw();},150);});document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});refresh();setInterval(()=>{if(!document.hidden)refresh();},30000);
