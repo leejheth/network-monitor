@@ -102,14 +102,13 @@ function drawHistory(devices) {
     item.append(summary, details);
     history.append(item);
   }
-  if (!devices.length) history.append(node('p', 'empty', 'No devices from the Currently online list.'));
+  if (!devices.length) history.append(node('p', 'empty', 'No visible device history in this window.'));
 }
 
 function draw() {
-  const online = data.devices.filter(d => d.state === 'online');
-  const pending = data.devices.filter(d => d.state === 'unconfirmed');
-  const visibleOnline = online.filter(d => !hiddenDevices.has(d.mac));
-  const visiblePending = pending.filter(d => !hiddenDevices.has(d.mac));
+  const historyDevices = data.devices.filter(d => !hiddenDevices.has(d.mac));
+  const visibleOnline = historyDevices.filter(d => d.state === 'online');
+  const visiblePending = historyDevices.filter(d => d.state === 'unconfirmed');
   const visible = [...visibleOnline, ...visiblePending];
   const hidden = data.devices.filter(d => hiddenDevices.has(d.mac));
 
@@ -125,7 +124,7 @@ function draw() {
   $('hidden-devices').hidden = false;
   $('hidden-count').textContent = hidden.length;
   drawCards($('hidden-list'), hidden, true, 'No hidden devices.');
-  drawHistory(visible);
+  drawHistory(historyDevices);
 }
 async function refresh() {
   if (loading) return;
