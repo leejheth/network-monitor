@@ -14,6 +14,7 @@ from getpass import GetPassWarning, getpass
 from pathlib import Path
 
 DEFAULT_PASSWORD_FILE = Path('/etc/home-network-monitor/password.hash')
+MIN_PASSWORD_CHARS = 8
 MAX_PASSWORD_BYTES = 1024
 SESSION_SECONDS = 8 * 60 * 60
 LOGIN_RETRY_SECONDS = 2
@@ -30,9 +31,10 @@ def set_password(path, group=None):
     with warnings.catch_warnings():
         warnings.simplefilter('error', GetPassWarning)
         try:
-            password = getpass('Dashboard password (at least 15 characters): ')
-            if len(password) < 15 or len(password.encode('utf-8')) > MAX_PASSWORD_BYTES:
-                raise ValueError('Password must be at least 15 characters and at most 1024 UTF-8 bytes')
+            password = getpass(f'Dashboard password (at least {MIN_PASSWORD_CHARS} characters): ')
+            if len(password) < MIN_PASSWORD_CHARS or len(password.encode('utf-8')) > MAX_PASSWORD_BYTES:
+                raise ValueError(f'Password must be at least {MIN_PASSWORD_CHARS} characters '
+                                 f'and at most {MAX_PASSWORD_BYTES} UTF-8 bytes')
             if password != getpass('Confirm password: '):
                 raise ValueError('Passwords do not match')
         except (GetPassWarning, EOFError) as exc:
